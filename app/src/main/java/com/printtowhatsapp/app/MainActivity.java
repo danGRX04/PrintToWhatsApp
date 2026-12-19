@@ -1,7 +1,10 @@
 package com.printtowhatsapp.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.widget.Button;
@@ -14,6 +17,12 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
+            }
+        }
+
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(64, 64, 64, 64);
@@ -24,7 +33,7 @@ public class MainActivity extends Activity {
         layout.addView(title);
 
         TextView steps = new TextView(this);
-        steps.setText("\n1. Toca el boton de abajo y activa PrintToWhatsApp en los ajustes de impresion.\n\n2. Abre un correo en Outlook y elige Imprimir.\n\n3. Selecciona la impresora Enviar a WhatsApp (PDF) y pulsa imprimir.");
+        steps.setText("\n1. Acepta el permiso de notificaciones si aparece.\n\n2. Toca el boton de abajo y activa PrintToWhatsApp en los ajustes de impresion.\n\n3. Abre un correo en Outlook, elige Imprimir y selecciona Enviar a WhatsApp (PDF).");
         steps.setTextSize(16f);
         layout.addView(steps);
 
