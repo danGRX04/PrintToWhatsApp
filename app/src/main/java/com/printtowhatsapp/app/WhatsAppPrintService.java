@@ -1,7 +1,12 @@
 package com.printtowhatsapp.app;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.print.PrintAttributes;
 import android.print.PrinterCapabilitiesInfo;
@@ -11,8 +16,8 @@ import android.printservice.PrintDocument;
 import android.printservice.PrintJob;
 import android.printservice.PrintService;
 import android.printservice.PrinterDiscoverySession;
-import android.widget.Toast;
 
+import androidx.core.app.NotificationCompat;
 import androidx.core.content.FileProvider;
 
 import java.io.File;
@@ -143,10 +148,10 @@ public class WhatsAppPrintService extends PrintService {
         }
 
         printJob.complete();
-        sharePdfToWhatsApp(outFile);
+        showNotificationForWhatsApp(outFile);
     }
 
-    private void sharePdfToWhatsApp(File pdfFile) {
+    private void showNotificationForWhatsApp(File pdfFile) {
         Uri pdfUri = FileProvider.getUriForFile(
                 this,
                 getPackageName() + ".fileprovider",
@@ -158,20 +163,38 @@ public class WhatsAppPrintService extends PrintService {
         shareIntent.putExtra(Intent.EXTRA_STREAM, pdfUri);
         shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
 
-        try {
-            if (getPackageManager().getLaunchIntentForPackage("com.whatsapp") != null) {
-                shareIntent.setPackage("com.whatsapp");
-                startActivity(shareIntent);
-            } else if (getPackageManager().getLaunchIntentForPackage("com.whatsapp.w4b") != null) {
-                shareIntent.setPackage("com.whatsapp.w4b");
-                startActivity(shareIntent);
-            } else {
-                Intent chooser = Intent.createChooser(shareIntent, "Compartir PDF con");
-                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(chooser);
-            }
-        } catch (Exception e) {
-            Toast.makeText(this, "No se pudo abrir WhatsApp automaticamente", Toast.LENGTH_LONG).show();
+        if (getPackageManager().getLaunchIntentForPackage("com.whatsapp") != null) {
+            shareIntent.setPackage("com.whatsapp");
+        } else if (getPackageManager().getLaunchIntentForPackage("com.whatsapp.w4b") != null) {
+            shareIntent.setPackage("com.whatsapp.w4b");
         }
+
+        PendingIntent pendingIntent = PendingIntent.getActivity(
+                this,
+                0,
+                shareIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        String channelId = "print_to_whatsapp_channel";
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    channelId,
+                    "Envio de PDFs a WhatsApp",
+                    NotificationManager.IMPORTANCE_HIGH
+            );
+            manager.createNotificationChannel(channel);
+        }
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, channelId)
+                .setSmallIcon(android.R.drawable.stat_sys_upload_done)
+                .setContentTitle("PDF listo para enviar")
+                .setContentText("Toca aqui para compartir el documento en WhatsApp")
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true);
+
+        manager.notify(1, builder.build());
     }
 }
