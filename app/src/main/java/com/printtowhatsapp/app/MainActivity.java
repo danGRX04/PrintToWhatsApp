@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -12,6 +13,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
+
+    private Button btnOverlay;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -33,9 +36,19 @@ public class MainActivity extends Activity {
         layout.addView(title);
 
         TextView steps = new TextView(this);
-        steps.setText("\n1. Acepta el permiso de notificaciones si aparece.\n\n2. Toca el boton de abajo y activa PrintToWhatsApp en los ajustes de impresion.\n\n3. Abre un correo en Outlook, elige Imprimir y selecciona Enviar a WhatsApp (PDF).");
+        steps.setText("\n1. Acepta las notificaciones de respaldo.\n\n2. Activa el permiso de apertura automatica para que WhatsApp abra solo.\n\n3. Activa PrintToWhatsApp en los ajustes de impresion.\n\n4. En Outlook elige Imprimir y selecciona Enviar a WhatsApp (PDF).\n");
         steps.setTextSize(16f);
         layout.addView(steps);
+
+        btnOverlay = new Button(this);
+        btnOverlay.setOnClickListener(v -> {
+            Intent intent = new Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName())
+            );
+            startActivity(intent);
+        });
+        layout.addView(btnOverlay);
 
         Button btnSettings = new Button(this);
         btnSettings.setText("Abrir ajustes de impresion");
@@ -46,5 +59,15 @@ public class MainActivity extends Activity {
         layout.addView(btnSettings);
 
         setContentView(layout);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (Settings.canDrawOverlays(this)) {
+            btnOverlay.setText("Apertura automatica: ACTIVADA");
+        } else {
+            btnOverlay.setText("Permitir abrir WhatsApp automaticamente");
+        }
     }
 }

@@ -16,6 +16,7 @@ import android.printservice.PrintDocument;
 import android.printservice.PrintJob;
 import android.printservice.PrintService;
 import android.printservice.PrinterDiscoverySession;
+import android.provider.Settings;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.FileProvider;
@@ -148,10 +149,10 @@ public class WhatsAppPrintService extends PrintService {
         }
 
         printJob.complete();
-        showNotificationForWhatsApp(outFile);
+        openWhatsAppOrNotify(outFile);
     }
 
-    private void showNotificationForWhatsApp(File pdfFile) {
+    private void openWhatsAppOrNotify(File pdfFile) {
         Uri pdfUri = FileProvider.getUriForFile(
                 this,
                 getPackageName() + ".fileprovider",
@@ -163,16 +164,36 @@ public class WhatsAppPrintService extends PrintService {
         shareIntent.putExtra(Intent.EXTRA_STREAM, pdfUri);
         shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
 
+        boolean hasWhatsApp = false;
         if (getPackageManager().getLaunchIntentForPackage("com.whatsapp") != null) {
             shareIntent.setPackage("com.whatsapp");
+            hasWhatsApp = true;
         } else if (getPackageManager().getLaunchIntentForPackage("com.whatsapp.w4b") != null) {
             shareIntent.setPackage("com.whatsapp.w4b");
+            hasWhatsApp = true;
         }
 
+        Intent targetIntent = hasWhatsApp
+                ? shareIntent
+                : Intent.createChooser(shareIntent, "Compartir PDF con");
+        targetIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+
+        if (Settings.canDrawOverlays(this)) {
+            try {
+                startActivity(targetIntent);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+
+        showNotificationForWhatsApp(targetIntent);
+    }
+
+    private void showNotificationForWhatsApp(Intent targetIntent) {
         PendingIntent pendingIntent = PendingIntent.getActivity(
                 this,
                 0,
-                shareIntent,
+                targetIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
